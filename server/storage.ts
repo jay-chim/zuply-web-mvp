@@ -10,7 +10,7 @@ import {
   type Order, type InsertOrder,
 } from "@shared/schema";
 
-const sqlite = new Database("zuply.db");
+const sqlite = new Database("data.db");
 sqlite.pragma("journal_mode = WAL");
 export const db = drizzle(sqlite);
 
