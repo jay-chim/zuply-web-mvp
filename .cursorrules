@@ -1,0 +1,86 @@
+# Zuply 臻沛 — Cursor AI 規則
+
+## 項目背景
+Zuply 是香港 AI 個人化營養補充品平台。用戶填健康問卷 → AI 生成專屬配方 → 藥劑師審核 → 日本製造出貨。
+- 公司：Zuply Health Limited 臻沛
+- 創辦人：Jay，種子資金 HK$1.5M
+- 市場定位：GLP-1 伴侶營養 + 日本製造
+
+## 技術棧
+- **前端**：Vite + React 19 + TypeScript + Tailwind CSS v3 + shadcn/ui
+- **後端**：Express.js (Node.js)
+- **ORM**：Drizzle ORM + better-sqlite3（同步查詢，用 .get() / .all()）
+- **路由**：wouter（使用 useHashLocation，hash-based routing）
+- **狀態管理**：TanStack React Query v5 + React Context
+- **表單**：react-hook-form + zodResolver
+- **圖標**：lucide-react
+
+## 關鍵業務規則（編碼時必須遵守）
+
+### 定價
+- 每粒定價：Basic HK$1.2 / Advanced HK$1.8 / Premium HK$4.0 / Flagship HK$5.8
+- AI 分析費：HK$3/天
+- 獨立包裝費：HK$1/天
+- 忠誠折扣：1 個月 0% / 2 個月 10% / 3 個月 15%
+
+### 包裝規則
+- ≤6 粒/天 → 單包（SINGLE），所有拮抗規則免除
+- ≥7 粒/天 → 雙包 AM/PM（DOUBLE），智能分配水溶/脂溶
+- 每天最多 12 粒
+
+### 拮抗規則
+- 鋅（Zinc）不可與鎂（Magnesium）、鈣（Calcium）同包
+- ≤6 粒時拮抗規則免除
+
+### 藥劑師審核
+- 時機：付款後、出貨前
+- 對用戶靜默（用戶只看到「審核中」狀態）
+
+## 編碼規範
+
+### 後端
+- API 路由在 `server/routes.ts` 的 `registerRoutes()` 中定義
+- 使用 `storage` 介面進行所有 CRUD 操作
+- 用 Zod schema 驗證 request body
+- Drizzle 查詢：單行用 `.get()`，多行用 `.all()`，插入用 `.returning().get()`
+
+### 前端
+- **路由**：`<Router hook={useHashLocation}>` 包裹 `<Switch>`，路徑為 hash 格式
+- **資料取得**：一律用 `apiRequest` from `@/lib/queryClient`，不可用原生 `fetch()`
+- **表單**：使用 shadcn `useForm` + `zodResolver` + drizzle-zod 的 insert schema
+- **不可使用**：localStorage、sessionStorage、indexedDB、cookies（沙盒環境會崩潰）
+- **狀態管理**：短暫用 React state/context，持久用後端 API + SQLite
+
+### UI 語言
+- 所有用戶介面文字使用**繁體中文**
+- 字型：Inter（拉丁）+ Noto Sans TC（中文）
+- 配色：teal 主色調（HSL 173 58% 39%）
+
+### data-testid 規範
+- 互動元素：`{action}-{target}`（如 `button-submit`、`input-email`）
+- 展示元素：`{type}-{content}`（如 `text-username`、`status-payment`）
+- 動態列表：追加唯一 ID（如 `card-supplement-${id}`）
+
+## 資料庫表
+- `users`：id, email, name, password, role (USER/ADMIN)
+- `health_reports`：id, userId, source (QUESTIONNAIRE/FILE), questionnaireData, parsedData, status
+- `supplements`：id, name, nameZh, category, solubility (WATER/FAT/NEUTRAL), timing (AM/PM/ANY), tierPrice (JSON), defaultTier, antagonists (JSON)
+- `formulas`：id, userId, reportId, items (JSON), packType, totalPills, amPack, pmPack, warnings, disclaimer
+- `orders`：id, userId, formulaId, status (PENDING_PAYMENT/PENDING_REVIEW/APPROVED/REJECTED), months, subtotal, aiFee, packagingFee, totalPrice, discountPercent, pharmacistNote
+
+## 文件結構
+```
+shared/schema.ts     — 資料模型定義（Drizzle tables + Zod schemas）
+server/routes.ts     — 所有 API 端點
+server/storage.ts    — 資料庫操作層
+client/src/App.tsx   — 路由配置 + AuthContext
+client/src/pages/    — 頁面組件
+client/src/index.css — Tailwind 配置 + 自定義 CSS 變數
+```
+
+## 下一步開發優先級
+1. 真實 Stripe 支付整合
+2. 體檢報告 OCR/AI 解析（取代模擬數據）
+3. 電子郵件通知（訂單狀態變更）
+4. 用戶身份驗證（JWT/Session）
+5. 藥劑師即時通訊
